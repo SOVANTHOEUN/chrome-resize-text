@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Text Resizer</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="host" class="host">…</div>
+
+  <div id="value" class="value">100%</div>
+  <div id="controls" class="controls">
+    <span class="a" aria-hidden="true">A</span>
+    <input type="range" id="range" min="50" max="300" step="5" value="100" aria-label="Text size">
+    <span class="a big" aria-hidden="true">A</span>
+  </div>
+  <button id="reset" class="reset">Reset to 100%</button>
+
+  <fieldset id="floating" class="floating">
+    <legend>Floating button</legend>
+    <label><input type="radio" name="wMode" value="all"> Show on all sites</label>
+    <label class="sub"><input type="checkbox" id="wSite"> Including this site</label>
+    <label><input type="radio" name="wMode" value="only"> Show only this site</label>
+    <div id="wOnlyNote" class="sub muted" hidden></div>
+    <label><input type="radio" name="wMode" value="off"> Off</label>
+  </fieldset>
+
+  <p id="unsupported" class="note" hidden>
+    Chrome doesn't allow extensions on this page.
+  </p>
+  <p class="hint">Shortcuts: Alt+Shift+↑ / ↓ / 0</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Text Resizer",
+  "version": "0.1.0",
+  "description": "Increase or decrease text size on any website. Remembers the size per site.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Text Resizer",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "increase": {
+      "suggested_key": { "default": "Alt+Shift+Up" },
+      "description": "Increase text size"
+    },
+    "decrease": {
+      "suggested_key": { "default": "Alt+Shift+Down" },
+      "description": "Decrease text size"
+    },
+    "reset": {
+      "suggested_key": { "default": "Alt+Shift+0" },
+      "description": "Reset text size to 100%"
+    }
+  }
+}
