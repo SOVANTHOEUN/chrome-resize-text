@@ -19,6 +19,8 @@ function render(state) {
   $("value").textContent = pct + "%";
   $("range").value = String(pct);
   $("reset").disabled = state.scale === 1;
+  $("dec").disabled = pct <= 50;
+  $("inc").disabled = pct >= 300;
 }
 
 function showUnsupported(url) {
@@ -97,12 +99,23 @@ async function act(msg) {
     return showUnsupported(tab.url);
   }
   setupFloating(state.host);
-  // Live while dragging (not saved), saved on release.
+  // Live while dragging (not saved), at most one message per frame so heavy
+  // pages don't fall behind; saved on release.
   const range = $("range");
+  let pending = null;
   range.addEventListener("input", () => {
     $("value").textContent = range.value + "%";
-    chrome.tabs.sendMessage(tabId, { type: "preview", scale: range.valueAsNumber / 100 }).catch(() => {});
+    if (pending === null) {
+      requestAnimationFrame(() => {
+        const v = pending;
+        pending = null;
+        chrome.tabs.sendMessage(tabId, { type: "preview", scale: v / 100 }).catch(() => {});
+      });
+    }
+    pending = range.valueAsNumber;
   });
+  $("dec").addEventListener("click", () => act({ type: "nudge", dir: -1 }));
+  $("inc").addEventListener("click", () => act({ type: "nudge", dir: 1 }));
   range.addEventListener("change", () => act({ type: "set", scale: range.valueAsNumber / 100 }));
   $("reset").addEventListener("click", () => act({ type: "set", scale: 1 }));
 })();

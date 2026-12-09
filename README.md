@@ -5,11 +5,11 @@ without zooming the whole page. The size is remembered per site.
 
 ## Features
 
-- **Floating button** on every page: click **Aa** for a size slider (50–300%, 5% steps) and reset, drag it anywhere
+- **Floating button** on every page: click **Aa** for a size slider (50–300%, 5% steps), **a / A** buttons (−/+ 10% per click) and reset, drag it anywhere
   (position is remembered), × hides it. In the toolbar popup choose **All sites** (with a
   per-site exception), **Only this site** or **Off**.
   It lives in a closed Shadow DOM, so site CSS can't restyle it.
-- Popup with the same slider + Reset; the slider changes text live and saves on release
+- Popup with the same slider, a / A buttons and Reset; the slider changes text live and saves on release
 - Keyboard shortcuts: `Alt+Shift+↑` bigger · `Alt+Shift+↓` smaller · `Alt+Shift+0` reset
   (change them at `chrome://extensions/shortcuts`)
 - Remembered per site (hostname); other open tabs of the same site follow along

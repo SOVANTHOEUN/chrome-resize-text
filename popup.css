@@ -40,11 +40,15 @@ button:hover:not(:disabled) { background: var(--bg-hover); }
 button:disabled { opacity: 0.4; cursor: default; }
 
 .a {
-  color: var(--muted);
-  font: 600 11px/1 Georgia, serif;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+  color: #4b5563;
+  font: 600 12px/1 Georgia, serif;
   user-select: none;
 }
-.a.big { font-size: 20px; }
+.a.big { font-size: 21px; }
 
 #range {
   flex: 1;

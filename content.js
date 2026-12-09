@@ -35,9 +35,12 @@
   // ---------------------------------------------------------------- scaling
 
   // Gather unrecorded elements in `root`'s subtree into the Set `out`.
+  // <html> is never overridden: it keeps `rem` at the site's own value, so
+  // rem-sized content (Tailwind sites such as ChatGPT) measures correctly
+  // without touching the root, which would restyle the whole page.
   function collect(root, out) {
     if (root.nodeType !== 1 || isSkipped(root)) return;
-    if (!saved.has(root)) out.add(root);
+    if (!saved.has(root) && root !== document.documentElement) out.add(root);
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
       acceptNode: (n) => (isSkipped(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
@@ -61,14 +64,24 @@
   }
 
   // Record the site's own font size for each element in `els`.
+  // A new element's size depends only on its parent (em / % / inherit), the
+  // root (rem — never overridden) or nothing (px / vw). So it is enough to
+  // put the nearest recorded ancestor back to its original px while reading:
+  // one small write per batch instead of restyling the whole ancestor chain,
+  // which made streaming pages (ChatGPT) stutter.
   function measure(els) {
-    const lifted = new Set();
-    for (const el of els) {
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        if (saved.has(p)) lifted.add(p);
+    const anchors = new Set();
+    if (scale !== 1) {
+      for (const el of els) {
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (saved.has(p)) {
+            anchors.add(p);
+            break;
+          }
+        }
       }
     }
-    lifted.forEach(restoreInline);
+    for (const a of anchors) a.style.setProperty("font-size", saved.get(a).orig + "px", "important");
     const list = [...els];
     const sizes = list.map((el) => parseFloat(getComputedStyle(el).fontSize) || 0);
     list.forEach((el, i) => {
@@ -78,7 +91,7 @@
         priority: el.style.getPropertyPriority("font-size"),
       });
     });
-    lifted.forEach(applyOne);
+    anchors.forEach(applyOne);
   }
 
   // New content (infinite scroll, SPA navigation, chat messages...).
@@ -103,7 +116,12 @@
     if (!els.size) return;
     measure(els);
     els.forEach(applyOne);
+    // Chat apps replace nodes constantly; drop removed ones now and then.
+    if (++flushes % 300 === 0) {
+      for (const el of saved.keys()) if (!el.isConnected) saved.delete(el);
+    }
   }
+  let flushes = 0;
 
   function setScale(next) {
     next = Math.min(LEVELS[LEVELS.length - 1], Math.max(LEVELS[0], Number(next) || 1));
@@ -137,6 +155,11 @@
   function nextLevel(dir) {
     if (dir > 0) return LEVELS.find((l) => l > scale + 1e-6) ?? LEVELS[LEVELS.length - 1];
     return [...LEVELS].reverse().find((l) => l < scale - 1e-6) ?? LEVELS[0];
+  }
+
+  // One 10% step (the a / A buttons), kept on the slider's 5% grid.
+  function nudge(dir) {
+    return change((Math.round(scale * 20) * 5 + dir * 10) / 100);
   }
 
   // Change the scale and remember it for this site.
@@ -186,8 +209,8 @@
         .bar button:hover:not(:disabled) { background: #f3f4f6; }
         .bar button:disabled { opacity: .35; cursor: default; }
         .bar .close { color: #6b7280; }
-        .a { color: #6b7280; font: 600 11px/34px Georgia, serif; padding: 0 2px 0 8px; user-select: none; }
-        .a.big { font-size: 18px; padding: 0 8px 0 2px; }
+        .bar button.a { width: 30px; color: #4b5563; font: 600 12px/34px Georgia, serif; user-select: none; }
+        .bar button.a.big { font-size: 19px; }
         input[type=range] { width: 140px; height: 34px; margin: 0; accent-color: #2563eb; cursor: pointer; }
         .val { min-width: 46px; text-align: center; color: #2563eb;
                font: 600 14px/34px system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
@@ -196,9 +219,9 @@
       <div class="w">
         <button class="fab" title="Text size (drag to move)" aria-label="Text size">Aa<span class="badge"></span></button>
         <div class="bar" role="toolbar" aria-label="Text size">
-          <span class="a" aria-hidden="true">A</span>
+          <button class="a" data-a="dec" title="Smaller 10% (Alt+Shift+↓)" aria-label="Smaller text">A</button>
           <input type="range" min="50" max="300" step="5" value="100" aria-label="Text size">
-          <span class="a big" aria-hidden="true">A</span>
+          <button class="a big" data-a="inc" title="Bigger 10% (Alt+Shift+↑)" aria-label="Bigger text">A</button>
           <span class="val">100%</span>
           <button data-a="reset" title="Reset to 100% (Alt+Shift+0)" aria-label="Reset">↺</button>
           <span class="sep"></span>
@@ -217,10 +240,24 @@
       $(".badge").textContent = scale === 1 ? "" : String(pct);
       range.value = String(pct);
       $('[data-a="reset"]').disabled = scale === 1;
+      $('[data-a="dec"]').disabled = scale <= LEVELS[0];
+      $('[data-a="inc"]').disabled = scale >= LEVELS[LEVELS.length - 1];
     }
 
-    // Live while dragging; saved (and synced to other tabs) on release.
-    range.addEventListener("input", () => setScale(range.valueAsNumber / 100));
+    // Live while dragging, at most once per frame: on heavy pages one resize
+    // can take longer than the slider fires events. Saved on release.
+    let pendingPct = null;
+    range.addEventListener("input", () => {
+      $(".val").textContent = range.value + "%";
+      if (pendingPct === null) {
+        requestAnimationFrame(() => {
+          const v = pendingPct;
+          pendingPct = null;
+          setScale(v / 100);
+        });
+      }
+      pendingPct = range.valueAsNumber;
+    });
     range.addEventListener("change", () => change(range.valueAsNumber / 100));
 
     function setOpen(open) {
@@ -249,6 +286,8 @@
     root.addEventListener("click", (e) => {
       const a = e.target.closest?.("[data-a]")?.dataset.a;
       if (a === "reset") change(1);
+      else if (a === "dec") nudge(-1);
+      else if (a === "inc") nudge(1);
       else if (a === "hide") {
         // In "only this site" mode, × means turn the button off entirely.
         if (widgetState.mode === "only") chrome.storage.local.set({ [W_MODE]: "off" });
@@ -346,6 +385,7 @@
     ready.then(async () => {
       if (msg.type === "step") await change(nextLevel(msg.dir));
       else if (msg.type === "set") await change(msg.scale);
+      else if (msg.type === "nudge") await nudge(msg.dir);
       else if (msg.type === "preview") setScale(msg.scale); // popup slider while dragging
       reply({ scale, host });
     });
